@@ -1,0 +1,32 @@
+:root {
+  --bg: #0c0c0e;
+  --bg-2: #111114;
+  --panel: #17171a;
+  --panel-2: #1e1e22;
+  --line: #2c2c32;
+  --line-soft: #232328;
+  --text: #f2f2f3;
+  --muted: #9a9aa3;
+  --red: #e03131;
+  --red-hover: #f04a4a;
+  --red-dim: #3a1517;
+  --ok: #3fb26b;
+  --warn: #d9a441;
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 16px;
+  --rail-w: 76px;
+  --top-h: 64px;
+  --status-h: 40px;
+  --t: 160ms cubic-bezier(.2,.7,.2,1);
+  --font-display: "Barlow Condensed", "Segoe UI", sans-serif;
+  --font-body: "Barlow", "Segoe UI", sans-serif;
+}
+:root[data-theme="antrasit"] {
+  --bg: #16161a;
+  --bg-2: #1b1b20;
+  --panel: #232328;
+  --panel-2: #2b2b31;
+  --line: #3a3a42;
+  --line-soft: #303037;
+}
