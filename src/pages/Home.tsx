@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import type { Go } from "../app/App";
 import { DesktopNote, Empty, Icon } from "../components/ui";
-import { isDesktop } from "../lib/backend";
+import { isDesktop, isAndroid, ANDROID_LAUNCH_REASON } from "../lib/backend";
 import { useStore } from "../lib/store";
-import { downloads, log, profiles } from "../lib/settings";
+import { downloads, log, profiles, settings } from "../lib/settings";
 import { NAV } from "../app/nav";
 
 interface News { title: string; version: string; kind: string; date?: string | null }
@@ -13,6 +13,8 @@ export default function Home({ go }: { go: Go }) {
   const pr = useStore(profiles);
   const dl = useStore(downloads);
   const sel = pr.list.find((p) => p.id === pr.selected);
+  const st = useStore(settings);
+  const signedIn = !!st.account;
   const [news, setNews] = useState<News[] | null>(null);
   const [newsErr, setNewsErr] = useState("");
 
@@ -37,8 +39,14 @@ export default function Home({ go }: { go: Go }) {
     } catch (e) { setPlayErr(String(e)); log("e", `Başlatma hatası: ${e}`); }
     finally { setTimeout(() => setLaunching(false), 3000); }
   }
-  const canPlay = isDesktop && edition === "java" && !!sel && !launching && (sel?.loader === "Vanilla" || !!sel?.versionId);
-  const why = !sel && edition === "java" ? "Önce Java sayfasında bir profil oluştur." : edition === "bedrock" ? "Bedrock başlatma henüz bağlanmadı." : !isDesktop ? "Oyunu başlatmak için masaüstü uygulaması gerekir." : sel && sel.loader !== "Vanilla" && !sel.versionId ? `${sel.loader} henüz kurulmadı. Java sayfasında profilin "Kur" butonunu kullan.` : "";
+  const canPlay = isDesktop && !isAndroid && edition === "java" && !!sel && signedIn && !launching && (sel?.loader === "Vanilla" || !!sel?.versionId);
+  const why = isAndroid ? ANDROID_LAUNCH_REASON
+    : edition === "bedrock" ? "Bedrock başlatma henüz bağlanmadı."
+    : !isDesktop ? "Oyunu başlatmak için uygulama gerekir."
+    : !sel ? "Önce Java sayfasında bir profil oluştur."
+    : sel.loader !== "Vanilla" && !sel.versionId ? `${sel.loader} henüz kurulmadı. Java sayfasında profilin "Kur" butonunu kullan.`
+    : !signedIn ? "Oyunu başlatmak için önce Hesap sayfasından lisanslı Microsoft hesabınla giriş yap. Demo modu otomatik açılmaz."
+    : "";
 
   return (
     <div className="stack" style={{ gap: 20 }}>
@@ -64,7 +72,7 @@ export default function Home({ go }: { go: Go }) {
         </div>
         {why && <p className="muted" style={{ fontSize: 13, marginTop: 8 }}>{why}</p>}
         {playErr && <div className="note err" style={{ marginTop: 10 }}>{playErr}</div>}
-        {isDesktop && sel && !launching && !playErr && <p className="muted" style={{ fontSize: 12, marginTop: 8 }}>Hesap eklenmediği için oyun Mojang'ın resmî demo modunda açılır.</p>}
+        {isDesktop && sel && signedIn && !launching && !playErr && !isAndroid && <p className="muted" style={{ fontSize: 12, marginTop: 8 }}>Hesap: {st.accountName || "Microsoft hesabı"} · Minecraft: Java Edition (tam oyun)</p>}
       </section>
 
       {!isDesktop && <DesktopNote />}
@@ -83,7 +91,7 @@ export default function Home({ go }: { go: Go }) {
       <div className="grid g2">
         <div className="card stack">
           <h2>Oyuncu</h2>
-          <Empty title="Hesap eklenmedi"><button className="btn sm" onClick={() => go("account")}>Hesap ekle</button></Empty>
+          {signedIn ? <p><strong>{st.accountName}</strong><br /><span className="muted" style={{ fontSize: 13 }}>Java Edition lisanslı hesap</span></p> : <Empty title="Hesap eklenmedi"><button className="btn sm" onClick={() => go("account")}>Hesap ekle</button></Empty>}
         </div>
         <div className="card stack">
           <h2>İndirme durumu</h2>

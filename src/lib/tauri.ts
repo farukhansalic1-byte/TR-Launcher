@@ -21,8 +21,17 @@ export const javaInfo = () => invoke<{ found: boolean; major: number | null }>("
 
 export function launchGame(id: string, ramMb: number, profileId: string) {
   const s = settings.get();
-  return invoke<number>("launch_game", { id, opts: { java_path: s.javaPath || null, ram_mb: ramMb, jvm_args: s.jvmArgs || null, game_dir: s.gameDir || null, account: null, instance: profileId } });
+  // Jeton arayüze gelmez: yalnızca hesap kimliği gider, arka uç güvenli depodan çözer.
+  return invoke<number>("launch_game", { id, opts: { java_path: s.javaPath || null, ram_mb: ramMb, jvm_args: s.jvmArgs || null, game_dir: s.gameDir || null, instance: profileId, account_id: s.account || null, ms_client_id: s.msClientId || null } });
 }
+
+export interface AccountMeta { uuid: string; name: string; skin_url: string | null; skin_variant: string | null }
+export const listAccounts = () => invoke<AccountMeta[]>("list_accounts", { gameDir: gd() });
+export const removeAccount = (uuid: string) => invoke<void>("remove_account", { uuid, gameDir: gd() });
+export const authReady = () => invoke<boolean>("auth_ready", { clientId: settings.get().msClientId || null });
+export const msLogin = () => invoke<AccountMeta>("ms_login", { clientId: settings.get().msClientId || null, gameDir: gd() });
+export const msLoginCancel = () => invoke<void>("ms_login_cancel");
+export const onDeviceCode = (cb: (c: { user_code: string; verification_uri: string; expires_in: number }) => void) => listen<{ user_code: string; verification_uri: string; expires_in: number }>("auth-device-code", (e) => cb(e.payload));
 
 export type LoaderKind = "Fabric" | "Quilt" | "Forge" | "NeoForge";
 export const installLoader = (kind: LoaderKind, mc: string) => invoke<string>("install_loader", { kind, mc, javaPath: settings.get().javaPath || null, gameDir: gd() });

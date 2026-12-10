@@ -1,0 +1,19 @@
+TürkiyeCraft Launcher - Taşınabilir Sürüm (Windows 10/11, 64-bit)
+
+KULLANIM
+1. ZIP dosyasını bir klasöre çıkar (ör. D:\TurkiyeCraft). Program Files gibi yazma izni gerektiren yerlere çıkarma.
+2. "TurkiyeCraft Launcher.exe" dosyasını çalıştır.
+3. Yanındaki "portable.txt" dosyası taşınabilir modu açar: ayarlar, profiller, indirilen oyun dosyaları, Java ve modlar
+   klasörün içindeki "data" klasöründe tutulur. Klasörü başka bilgisayara/USB'ye taşıyabilirsin.
+   (portable.txt dosyasını silersen uygulama normal moda döner ve veriyi %APPDATA%\TurkiyeCraftLauncher altında tutar.)
+4. Güncellemek için yeni ZIP'i çıkarırken "data" klasörüne DOKUNMA; eski sürümün üzerine yalnızca exe'yi kopyala.
+
+GEREKSİNİMLER
+- Windows 10 veya 11 (64-bit). WebView2 çalışma zamanı: Windows 11'de hazırdır; Windows 10'da yoksa
+  https://developer.microsoft.com/microsoft-edge/webview2/ adresinden "Evergreen Bootstrapper" kur.
+- İnternet (Minecraft ve Java dosyaları Mojang'ın sunucularından indirilir).
+- Minecraft: Java Edition lisanslı bir Microsoft hesabı. Lisans yoksa oyun başlatılmaz.
+
+UYARI
+- Dosya imzasızdır; Windows SmartScreen "Ek bilgi" -> "Yine de çalıştır" diyebilir.
+- Hesap oturumu (yenileme jetonu) Windows Kimlik Bilgisi Yöneticisi'nde tutulur, "data" klasörüne yazılmaz.

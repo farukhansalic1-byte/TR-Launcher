@@ -1,0 +1,56 @@
+name: android
+
+# Android APK/AAB derlemesi (Tauri 2 mobil). Bu iş akışı HENÜZ ÇALIŞTIRILMADI; bkz. PROJECT_STATUS.md.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: npm ci
+      - name: Android NDK yolunu ayarla
+        run: echo "NDK_HOME=$ANDROID_NDK_LATEST_HOME" >> "$GITHUB_ENV"
+      - name: Android Studio projesini üret (src-tauri/gen/android)
+        run: npx tauri android init --ci
+      - name: APK (hata ayıklama anahtarıyla imzalı, test için kurulabilir)
+        run: npx tauri android build --apk --debug
+      - name: AAB (Play Store için; yayın imzası sizin anahtarınızla yapılmalı)
+        run: npx tauri android build --aab
+      - name: Çıktı listesi
+        run: find src-tauri/gen/android -name "*.apk" -o -name "*.aab" | head
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 3-android-apk
+          path: src-tauri/gen/android/app/build/outputs/apk/**/*.apk
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 4-android-aab
+          path: src-tauri/gen/android/app/build/outputs/bundle/**/*.aab
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 5-android-studio-projesi
+          path: src-tauri/gen/android
+          retention-days: 14

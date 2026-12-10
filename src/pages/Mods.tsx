@@ -99,7 +99,7 @@ export default function Mods() {
         <div className="row wrap">
           <div className="seg" role="tablist">{TYPES.map(([k, l]) => <button key={k} role="tab" aria-selected={type === k} onClick={() => setType(k)}>{l}</button>)}</div>
         </div>
-        <div className="grid" style={{ gridTemplateColumns: "2fr 1fr 1fr 1fr", gap: 10 }}>
+        <div className="grid filters" style={{ gridTemplateColumns: "2fr 1fr 1fr 1fr", gap: 10 }}>
           <input className="input" placeholder="Ara…" aria-label="Ara" value={q} onChange={(e) => setQ(e.target.value)} />
           <input className="input" placeholder="MC sürümü (1.21.1)" aria-label="Minecraft sürümü" value={mc} onChange={(e) => setMc(e.target.value)} />
           <select className="input" aria-label="Yükleyici" value={loader} onChange={(e) => setLoader(e.target.value)} disabled={type !== "mod"}>

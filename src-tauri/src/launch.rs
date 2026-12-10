@@ -6,10 +6,10 @@ use serde::Deserialize;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Clone, Deserialize)]
 pub struct Account { pub name: String, pub uuid: String, pub access_token: String }
 
-#[derive(Debug, Clone, Deserialize, Default)]
+#[derive(Clone, Deserialize, Default)]
 pub struct LaunchOpts {
     pub java_path: Option<String>,
     pub ram_mb: u32,
@@ -18,6 +18,12 @@ pub struct LaunchOpts {
     pub account: Option<Account>,
     /// Profil kimliği: oyun klasörü `instances/<kimlik>` olur (modlar profile özel).
     pub instance: Option<String>,
+    /// Seçili Microsoft hesabının UUID'si. Jeton arayüze hiç gelmez; arka uç güvenli depodan çözer.
+    pub account_id: Option<String>,
+    pub ms_client_id: Option<String>,
+    /// Yalnızca testler/ileride açıkça istenen demo için. Varsayılan false: hesap yoksa başlatma REDDEDİLİR, sessizce demo açılmaz.
+    #[serde(default)]
+    pub demo: bool,
 }
 
 pub struct Command { pub java: String, pub args: Vec<String>, pub game_dir: PathBuf, pub natives_dir: PathBuf, pub secret: Option<String> }
@@ -60,6 +66,9 @@ pub fn extract_natives(root: &Path, vj: &VersionJson, natives_dir: &Path, featur
 }
 
 pub fn build_command(root: &Path, vj: &VersionJson, jar_id: &str, o: &LaunchOpts, natives_dir: &Path, java: String) -> Result<Command> {
+    if o.account.is_none() && !o.demo {
+        return msg("Oyunu başlatmak için lisanslı bir Microsoft hesabıyla giriş yapmalısın (Hesap sayfası). Demo modu otomatik açılmaz.");
+    }
     let demo = o.account.is_none();
     let mut features: HashSet<&str> = HashSet::new();
     if demo { features.insert("is_demo_user"); }
@@ -168,13 +177,20 @@ mod tests {
 
     #[test]
     fn demo_command_has_flag_and_no_placeholders() {
-        let c = build_command(Path::new("/r"), &vj(MODERN), "1.21.1", &LaunchOpts { ram_mb: 4096, ..Default::default() }, Path::new("/n"), "java".into()).unwrap();
+        let c = build_command(Path::new("/r"), &vj(MODERN), "1.21.1", &LaunchOpts { ram_mb: 4096, demo: true, ..Default::default() }, Path::new("/n"), "java".into()).unwrap();
         assert!(c.args.contains(&"--demo".to_string()));
         assert!(c.args.contains(&"-Xmx4096M".to_string()));
         assert!(!c.args.iter().any(|a| a.contains("${")), "{:?}", c.args);
         let mc = c.args.iter().position(|a| a == "net.minecraft.client.main.Main").unwrap();
         assert!(c.args[..mc].contains(&"-cp".to_string()));
         assert!(c.args.iter().any(|a| a.contains("1.21.1.jar")));
+    }
+
+    #[test]
+    fn launch_without_account_is_refused_instead_of_silently_running_demo() {
+        let r = build_command(Path::new("/r"), &vj(MODERN), "1.21.1", &LaunchOpts { ram_mb: 4096, ..Default::default() }, Path::new("/n"), "java".into());
+        let e = r.err().expect("hesapsız başlatma reddedilmeli").to_string();
+        assert!(e.contains("Microsoft hesabıyla giriş"), "{e}");
     }
 
     #[test]
@@ -188,7 +204,7 @@ mod tests {
 
     #[test]
     fn legacy_arguments_supported() {
-        let c = build_command(Path::new("/r"), &vj(r#""minecraftArguments":"--username ${auth_player_name} --version ${version_name}""#), "1.21.1", &LaunchOpts { ram_mb: 1024, ..Default::default() }, Path::new("/n"), "java".into()).unwrap();
+        let c = build_command(Path::new("/r"), &vj(r#""minecraftArguments":"--username ${auth_player_name} --version ${version_name}""#), "1.21.1", &LaunchOpts { ram_mb: 1024, demo: true, ..Default::default() }, Path::new("/n"), "java".into()).unwrap();
         assert!(c.args.windows(2).any(|w| w == ["--username", "Player"]));
         assert!(c.args.contains(&"-cp".to_string()));
     }

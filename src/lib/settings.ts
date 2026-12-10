@@ -7,10 +7,15 @@ export interface Settings {
   jvmArgs: string;
   gameDir: string;
   curseforgeKey: string;
+  /** Azure uygulama (istemci) kimliği: gizli değil, herkese açık bir kimliktir. */
+  msClientId: string;
+  /** Seçili Microsoft hesabı (UUID) ve görünen adı. Jeton burada ASLA tutulmaz. */
+  account: string;
+  accountName: string;
 }
 
 export const settings = createStore<Settings>("trl.settings", {
-  theme: "siyah", ramMb: 4096, javaPath: "", jvmArgs: "", gameDir: "", curseforgeKey: "",
+  theme: "siyah", ramMb: 4096, javaPath: "", jvmArgs: "", gameDir: "", curseforgeKey: "", msClientId: "", account: "", accountName: "",
 });
 
 export const LOADERS = ["Vanilla", "Fabric", "Forge", "NeoForge", "Quilt"] as const;
