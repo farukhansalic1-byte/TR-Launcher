@@ -32,3 +32,6 @@ Adım adım rehber (GitHub'a gönderme, Actions derlemesi, kurulum, Java/Vanilla
 
 ## Çıktı
 GitHub Actions `windows` işi, `TurkiyeCraft-Launcher-windows-x64-setup` adıyla NSIS `.exe` kurulum paketini artifact olarak yükler (14 gün saklanır). Paket imzasızdır; SmartScreen uyarısı beklenir.
+
+## Temiz kurulum testi (CI)
+`scripts/ci/` altındaki betikler gerçek NSIS kurulumunu sessiz yapar, kurulum konumunu ve exe adını **kayıt defterinden** okur, uygulamayı açıp WebView2 arayüzünü doğrular, sessiz kaldırır ve kullanıcı verisinin korunduğunu denetler. Ayrıntı ve doğrulanamayanlar: `PROJECT_STATUS.md` §1b. Yerelde keşif testi: `pwsh scripts/ci/test-discovery.ps1`.

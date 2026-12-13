@@ -1,6 +1,6 @@
 # PROJECT_STATUS
 
-Güncelleme: 2026-12-09 · Aşama 6: gerçek hesapla Minecraft başlatma, telefon arayüzü, Windows ZIP/EXE hazırlığı.
+Güncelleme: 2026-12-10 · Aşama 6.1: "Temiz kurulum testi" düzeltmesi (üstüne Aşama 6: gerçek hesapla başlatma, telefon arayüzü, Windows ZIP/EXE).
 
 > **Bu ortamda yapılamayanlar:** GitHub Actions çalıştırılmadı; Windows'ta, Android'de ve gerçek bir Minecraft penceresinde hiçbir şey çalıştırılmadı;
 > Microsoft/Xbox/Mojang/Modrinth/Forge… sunucularına erişim yok; Android SDK/NDK yok. Bu yüzden **EXE, taşınabilir ZIP, APK ve AAB dosyaları üretilmedi** (boş/sahte dosya teslim edilmedi).
@@ -16,7 +16,33 @@ Güncelleme: 2026-12-09 · Aşama 6: gerçek hesapla Minecraft başlatma, telefo
 | 4. Android `.aab` | **ÜRETİLMEDİ** | Actions → `android` → artifact **`4-android-aab`** (yayın imzası sizin anahtarınızla, bkz. `docs/ANDROID.md`) |
 | 5. Kaynak kodlar + kurulum rehberi | **Teslim edildi** | `tr-launcher.zip` (kaynak), bu dosya, `docs/ANDROID.md`, `docs/WINDOWS_BUILD.md`, `docs/PORTABLE_OKUBENI.txt` |
 
-Clean-install testi: iş akışına **eklendi ama çalıştırılmadı**: NSIS sessiz kurulum → exe var mı → sessiz kaldırma → `%APPDATA%\TurkiyeCraftLauncher` verisi korundu mu → ZIP açılış testi (12 sn çalışıyor mu).
+Clean-install testi: **düzeltildi, yeniden yazıldı, henüz Actions'ta çalıştırılmadı** (bkz. §1b).
+
+## 1b. "Temiz kurulum testi" hatası: neden ve düzeltme
+
+**Hata:** `Kurulum sonrası uygulama exe dosyası bulunamadı` (yalnızca bu adım kırmızıydı).
+
+**Kök neden — testin kendisi yanlıştı, kurulum değil.** Eski test uygulamayı `%LOCALAPPDATA%\Programs` altında arıyordu; bu yolu doğrulamadan varsaymıştım. Tauri'nin NSIS şablonunu (`tauri-cli-v2.13.0` etiketi, kullandığımız CLI ile aynı sürüm) GitHub'dan okuyarak gerçeği doğruladım:
+- `currentUser` kurulumunun varsayılan dizini **`%LOCALAPPDATA%\<productName>`** = `%LOCALAPPDATA%\TürkiyeCraft Launcher` (`Programs` alt klasörü yok).
+- `mainBinaryName` tanımlı olmadığından kurulan dosya ürün adı değil Cargo çıktısı **`tr-launcher.exe`**.
+- Kayıt defterine `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\<productName>` yazılır: `InstallLocation` (tırnaklı), `MainBinaryName`, `UninstallString`, `DisplayIcon`. Kaldırıcı: `uninstall.exe`.
+- Kaldırıcı kullanıcı verisini **yalnızca** `/DELETEAPPDATA` bayrağıyla siler (`%APPDATA%\<identifier>`, `%LOCALAPPDATA%\<identifier>`); bayrak yoksa dokunmaz. Launcher'ın kendi verisi (`%APPDATA%\TurkiyeCraftLauncher`) bu kaldırıcının hiç silmediği bir klasördür.
+- **İkinci, gizli hata:** NSIS kaldırıcısı kendini geçici klasöre kopyalayıp hemen dönebilir. Eski testteki `-Wait` + `Start-Sleep 3`, kaldırma bitmeden "veri korundu" diyebilirdi (yanlış başarı).
+
+**Düzeltme (`scripts/ci/` + `build.yml`):**
+- `install-discovery.ps1`: gerçek konumu **kayıt defterinden** (`InstallLocation`, `MainBinaryName`) okur; yoksa beklenen exe adıyla bilinen kök dizinlerde tarar; bulamazsa sessizce yol uydurmaz.
+- `windows-installer-test.ps1`, üç adım: **1) Install** — temiz ortam denetimi, 3 konuma kullanıcı verisi işareti, `setup.exe /S`, çıkış kodu denetimi, gerçek dizin/exe adı/kaldırıcı tespiti ve yazdırılması; hatada ayrıntılı tanı çıktısı. **2) Launch** — kurulan exe'yi çalıştırır; **kendi kimliğini (`tr.turkiyecraft.launcher`) taşıyan bir `msedgewebview2` sürecinin 5 sn kesintisiz var olmasını bekler** (arayüz gerçekten ayağa kalktı; "süreç kapanmadı"dan güçlü kanıt). **3) Uninstall** — `uninstall.exe /S`; bitişi **sonuçtan** bekler (exe silindi + kayıt girdisi silindi, 120 sn zaman aşımı); sonra 3 veri konumunun durduğunu doğrular. `/DELETEAPPDATA` verilmez; yalnızca testin kendi işaret dosyaları silinir.
+- `test-discovery.ps1`: keşif mantığının 11 kontrollük birim testi; iş akışında kurulumdan önce çalışır.
+- Paketler (`1-windows-kurulum-exe`, `2-windows-tasinabilir-zip`) artık **testlerden önce** yüklenir; test kırmızı olsa da paketler indirilebilir.
+- Dokunulmayanlar (eski teslimle karşılaştırıldı): `frontend`, `rust-test`, `mojang-integration` işleri ve Windows işinin ilk 10 adımı aynı; `android.yml` birebir aynı. Taşınabilir ZIP açılış testi duruyor (artık `if: always()`).
+
+**Bu ortamda doğrulananlar:**
+- Keşif mantığı, PowerShell 7.7 ile **11/11 geçti** (eski testin kaçırdığı gerçek yerleşim dahil: `Programs` yok, dizin adında boşluk + `ü`, tırnaklı `InstallLocation`).
+- Üç betiğin sözdizimi hatasız. Install/Uninstall aşamaları Linux'ta **sahte yükleyiciyle uçtan uca kuru çalıştırıldı**: olumlu senaryo geçti; **üç bozuk senaryo doğru hata verdi** (yükleyici sıfırdan farklı kodla çıkıyor; yükleyici hiçbir şey kurmuyor — eski hatanın türü; kaldırıcı kullanıcı verisini siliyor).
+- `actionlint 1.7.12`: `build.yml` ve `android.yml` temiz.
+- **Gerçek uygulama başlatma (Linux, sanal ekran):** hata ayıklama sürümü derlendi; gerçek Tauri penceresi (1180×740) çökmeden 25 sn çalıştı; arayüz gerçek Rust arka ucuyla konuştu (masaüstü modu algılandı; Hesap sayfasındaki "Azure kimliği gir" durumu gerçek `auth_ready` komutundan geldi). Bu **Windows kanıtı değildir**.
+
+**Doğrulanamayanlar (Actions'ta ilk çalışmada görülecek):** kayıt defteri okuma ve `Get-CimInstance` ile WebView2 süreci kontrolü (yalnızca Windows'ta çalışır), gerçek NSIS kurulumu/kaldırması, runner'da WebView2 bulunması. **Hiçbiri henüz çalıştırılmadı; testin geçeceğini garanti edemem.** WebView2 runner'da yoksa adım 2 kırmızı olur ve nedenini yazar. Beklenen: dizin `%LOCALAPPDATA%\TürkiyeCraft Launcher`, exe `tr-launcher.exe` (çıktıda yazdırılır; farklıysa kayıt defterindeki değer esas alınır).
 
 ## 2. Minecraft başlatma: "demo" sorunu düzeltildi
 
@@ -60,7 +86,7 @@ Bunlar yapılmadan giriş **çalışmaz** (uydurma kimlik kullanmadım; resmî M
 - 64-bit (x86_64) tek hedef. ARM64 Windows desteklenmiyor.
 
 ## 5. Testler (bu ortamda)
-- `cargo test`: **61 geçti, 0 başarısız, 2 `#[ignore]`** (gerçek Mojang ağı gerektirenler). Önceki 49 testin tamamı korundu; +10 giriş (tam akış, lisans yok, XSTS hataları, Mojang onayı 403, reddedildi/süre doldu/iptal, yenileme + jeton rotasyonu, depo parçalama, jeton sızıntısı yok…), +1 "hesapsız başlatma reddedilir", +1 taşınabilir mod. (Linux)
+- `cargo test` (son çalıştırma; Rust kodu bu turda DEĞİŞMEDİ): **61 geçti, 0 başarısız, 2 `#[ignore]`** (gerçek Mojang ağı gerektirenler). Önceki 49 testin tamamı korundu; +10 giriş (tam akış, lisans yok, XSTS hataları, Mojang onayı 403, reddedildi/süre doldu/iptal, yenileme + jeton rotasyonu, depo parçalama, jeton sızıntısı yok…), +1 "hesapsız başlatma reddedilir", +1 taşınabilir mod. (Linux)
 - `cargo check --target x86_64-pc-windows-gnu --tests` (Windows kimlik deposu `keyring` dahil): **hatasız** (1 zararsız uyarı: kullanılmayan test yardımcısı); `keyring` Windows arka ucu derlendi. Bu bir **derleme denetimidir**, çalıştırma değildir; gönderilecek `msvc` hedefi yalnızca Actions'ta derlenir.
 - `tsc -b`, `vite build`: başarılı. `actionlint 1.7.12`: `build.yml` ve `android.yml` temiz.
 - Arayüz (taklit Tauri arka ucuyla): hesapsız OYNA pasif + neden; giriş butonu; cihaz kodu; hesap listesi + lisans etiketi; hesapla OYNA aktif; `launch_game` yalnızca `account_id` (jeton yok, `demo` yok) gönderir; lisans hatası kullanıcıya gösterilir. 7/7 geçti. Telefon düzeni 9 sayfada yatay taşmasız.
@@ -92,7 +118,10 @@ git push -u origin main
 
 | Test | Beklenen | Sonuç |
 |------|----------|-------|
-| Actions `windows` işi (testler + kurulum + temiz kurulum testi) | yeşil | |
+| Actions `windows` işi: testler + NSIS paketi | yeşil | |
+| Temiz kurulum 1/3 (kurulum + gerçek konum) | çıktıda dizin ve `tr-launcher.exe` yazar | |
+| Temiz kurulum 2/3 (uygulama açıldı, WebView2) | "Uygulama AÇILDI" yazar | |
+| Temiz kurulum 3/3 (kaldırma, veri korundu) | "Kullanıcı verisi korundu" yazar | |
 | Kurulum `.exe` / taşınabilir ZIP açılıyor | arayüz açılır | |
 | Microsoft girişi (Azure + Mojang onayı sonrası) | hesap "Java Edition lisanslı" | |
 | Lisanssız hesap | açık uyarı, oyun başlamaz | |

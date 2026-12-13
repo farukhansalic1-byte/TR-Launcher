@@ -110,36 +110,7 @@ jobs:
           Compress-Archive -Path "portable/TurkiyeCraft-Launcher" -DestinationPath "TurkiyeCraft-Launcher-windows-x64-portable.zip" -Force
           Get-Item "TurkiyeCraft-Launcher-windows-x64-portable.zip" | Select-Object Name, Length
 
-      - name: Temiz kurulum testi (NSIS sessiz kurulum, veri korunumu, kaldırma)
-        shell: pwsh
-        run: |
-          $data = Join-Path $env:APPDATA "TurkiyeCraftLauncher"
-          New-Item -ItemType Directory -Force -Path $data | Out-Null
-          "kullanici verisi" | Set-Content (Join-Path $data "kontrol.txt")
-          $setup = Get-ChildItem "src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe" | Select-Object -First 1
-          Start-Process -FilePath $setup.FullName -ArgumentList "/S" -Wait
-          $installed = Get-ChildItem (Join-Path $env:LOCALAPPDATA "Programs") -Recurse -Filter *.exe -ErrorAction SilentlyContinue | Where-Object { $_.Name -notlike "uninstall*" } | Select-Object -First 1
-          if (-not $installed) { throw "Kurulum sonrasi uygulama exe dosyasi bulunamadi" }
-          Write-Host "Kuruldu: $($installed.FullName)"
-          $un = Get-ChildItem (Split-Path $installed.FullName) -Filter "uninstall*.exe" | Select-Object -First 1
-          if (-not $un) { throw "Kaldirici bulunamadi" }
-          Start-Process -FilePath $un.FullName -ArgumentList "/S" -Wait
-          Start-Sleep -Seconds 3
-          if (-not (Test-Path (Join-Path $data "kontrol.txt"))) { throw "Kaldirma kullanici verisini sildi!" }
-          Write-Host "Kaldirma sonrasi kullanici verisi korundu."
-
-      - name: Taşınabilir sürüm açılış testi (WebView2 yoksa bu adım uyarı verir, derlemeyi durdurmaz)
-        continue-on-error: true
-        shell: pwsh
-        run: |
-          Expand-Archive "TurkiyeCraft-Launcher-windows-x64-portable.zip" -DestinationPath "$env:RUNNER_TEMP/zip-test" -Force
-          $exe = Join-Path "$env:RUNNER_TEMP/zip-test/TurkiyeCraft-Launcher" "TurkiyeCraft Launcher.exe"
-          $p = Start-Process -FilePath $exe -PassThru
-          Start-Sleep -Seconds 12
-          if ($p.HasExited) { throw "Uygulama 12 saniye icinde kapandi (cikis kodu: $($p.ExitCode))" }
-          Write-Host "Uygulama 12 saniye boyunca calisti."
-          Stop-Process -Id $p.Id -Force
-
+      # Paketler testlerden ÖNCE yüklenir: bir test kırmızı olsa bile indirilebilir paketler elde kalır.
       - uses: actions/upload-artifact@v4
         with:
           name: 1-windows-kurulum-exe
@@ -152,3 +123,35 @@ jobs:
           path: TurkiyeCraft-Launcher-windows-x64-portable.zip
           if-no-files-found: error
           retention-days: 14
+
+      # ---- Temiz kurulum testi (gerçek NSIS kurulumu). Konum ve exe adı VARSAYILMAZ: kayıt defterinden okunur. ----
+      - name: Kurulum keşif mantığı testleri
+        shell: pwsh
+        run: ./scripts/ci/test-discovery.ps1
+      - name: "Temiz kurulum 1/3: NSIS sessiz kurulum ve gerçek konumu bulma"
+        id: ci-install
+        shell: pwsh
+        run: |
+          $setup = (Get-ChildItem "src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe" | Select-Object -First 1).FullName
+          ./scripts/ci/windows-installer-test.ps1 -Phase Install -SetupExe $setup
+      - name: "Temiz kurulum 2/3: kurulan uygulamayı aç, WebView2 arayüzünü doğrula"
+        if: steps.ci-install.outcome == 'success'
+        shell: pwsh
+        run: ./scripts/ci/windows-installer-test.ps1 -Phase Launch
+      - name: "Temiz kurulum 3/3: sessiz kaldırma, kullanıcı verisinin korunması"
+        if: ${{ always() && steps.ci-install.outcome == 'success' }}
+        shell: pwsh
+        run: ./scripts/ci/windows-installer-test.ps1 -Phase Uninstall
+
+      - name: Taşınabilir sürüm açılış testi (WebView2 yoksa bu adım uyarı verir, derlemeyi durdurmaz)
+        if: ${{ always() }}
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          Expand-Archive "TurkiyeCraft-Launcher-windows-x64-portable.zip" -DestinationPath "$env:RUNNER_TEMP/zip-test" -Force
+          $exe = Join-Path "$env:RUNNER_TEMP/zip-test/TurkiyeCraft-Launcher" "TurkiyeCraft Launcher.exe"
+          $p = Start-Process -FilePath $exe -PassThru
+          Start-Sleep -Seconds 12
+          if ($p.HasExited) { throw "Uygulama 12 saniye icinde kapandi (cikis kodu: $($p.ExitCode))" }
+          Write-Host "Uygulama 12 saniye boyunca calisti."
+          Stop-Process -Id $p.Id -Force
